@@ -1,5 +1,5 @@
 """Kindeck v1 문서 그림: 구성도.png, 배선도.png, 치수도면.png
-실행: python -X utf8 make_figures.py   (치수는 ..\케이스\make_kindeck_case.py에서 읽는다)"""
+실행: python -X utf8 make_figures.py   (치수는 ..\case\make_kindeck_case.py에서 읽는다)"""
 import os, sys
 import matplotlib
 matplotlib.use("Agg")
@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, Circle, Rectangle, Polygon
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "케이스"))
+sys.path.insert(0, os.path.join(HERE, "..", "case"))
 import make_kindeck_case as g
 plt.rcParams["font.family"] = "Malgun Gothic"
 INK, SUB, LINE = "#222222", "#555555", "#888888"
@@ -129,5 +129,5 @@ a2.annotate("", xy=(g.D + 12, 0), xytext=(g.D + 12, g.H_REAR), arrowprops=dict(a
 a2.text(20, g.H0 + 20 * g.TAN + 5, f"경사 {g.ANGLE:.0f}도", fontsize=11, color=INK, rotation=g.ANGLE)
 a2.set_xlim(-18, g.D + 24); a2.set_ylim(-14, g.H_REAR + 8); a2.set_aspect("equal"); a2.axis("off")
 fig.suptitle(f"Kindeck v1 치수도면  (전체 {g.W:.0f} x {g.D:.0f} x {g.H_REAR:.0f}, 단위 mm)", fontsize=16, weight="bold")
-fig.savefig(os.path.join(HERE, "..", "케이스", "Kindeck_v1_치수도면.png"), dpi=120, bbox_inches="tight"); plt.close(fig)
+fig.savefig(os.path.join(HERE, "..", "case", "Kindeck_v1_치수도면.png"), dpi=120, bbox_inches="tight"); plt.close(fig)
 print("ok")
