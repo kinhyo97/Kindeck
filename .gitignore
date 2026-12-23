@@ -2,3 +2,8 @@
 __pycache__/
 .claude/
 .vscode/
+*.log
+*.log.*
+.tray.lock
+pc/kindeck.ico
+pc/ui_state.json

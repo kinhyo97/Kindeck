@@ -5,6 +5,22 @@
       "name": "메모장",
       "command": { "windows": "start notepad", "linux": "gedit" },
       "folder": ""
+    },
+    "2": {
+      "name": "git pull",
+      "command": {
+        "windows": "start \"git pull\" cmd /k git pull",
+        "linux": "x-terminal-emulator -e bash -c 'git pull; exec bash'"
+      },
+      "folder": "~/Desktop/Kindeck"
+    },
+    "3": {
+      "name": "넷플릭스",
+      "command": {
+        "windows": "start https://www.netflix.com",
+        "linux": "xdg-open https://www.netflix.com"
+      },
+      "folder": ""
     }
   }
 }

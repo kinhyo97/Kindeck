@@ -40,6 +40,16 @@ sudo usermod -aG dialout $USER    # 포트 권한. 로그아웃 후 다시 로�
 .venv/bin/python pc/kindeck.py        # 리눅스
 ```
 
+백그라운드(트레이 아이콘)로 실행 (윈도우):
+
+```
+.venv\Scripts\pythonw pc/tray.py          # 콘솔 창 없이 켜짐
+.venv\Scripts\python pc/make_shortcut.py  # 바탕화면에 Kindeck 바로가기 만들기 (한 번만)
+```
+
+트레이 아이콘은 작업 표시줄 오른쪽 아래(`^` 안)에 있다. 초록 = 연결됨, 회색 = 우노 찾는 중, 빨강 = 설정 오류.
+우클릭 메뉴: 버튼 설정 열기, 기록 보기(`pc/kindeck.log`), 윈도우 시작 시 실행, 종료.
+
 우노 없이 시험:
 
 ```
