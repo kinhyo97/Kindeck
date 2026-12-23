@@ -1,0 +1,10 @@
+{
+  "port": "auto",
+  "buttons": {
+    "1": {
+      "name": "메모장",
+      "command": { "windows": "start notepad", "linux": "gedit" },
+      "folder": ""
+    }
+  }
+}
