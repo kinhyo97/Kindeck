@@ -36,7 +36,48 @@ class KindeckTest(unittest.TestCase):
     def test_shipped_config(self):
         for number, button in kindeck.load_config()["buttons"].items():
             self.assertTrue(number.isdecimal())
-            self.assertTrue(button["name"] and button["command"])
+            self.assertTrue(button["name"] and (button.get("open") or button.get("command")))
+
+    def test_normalize_target(self):
+        for text, want in [("https://a.com/x?a=1&b=2", "https://a.com/x?a=1&b=2"), (" naver.com ", "https://naver.com"),
+                           ("naver.com/a.html", "https://naver.com/a.html"), ("한글.kr", "https://한글.kr"),
+                           ("a.com/?next=http://b.com", "https://a.com/?next=http://b.com"),
+                           ("localhost:3000/a", "http://localhost:3000/a"), ("127.0.0.1:80", "http://127.0.0.1:80")]:
+            self.assertEqual(kindeck.normalize_target(text), want)
+        for text in ["", "abc", "a b.com", "https://", "ftp://a.com", "mailto:a@b.com", "javascript:alert(1)",
+                     "none.html", "C:\\none\\a.html", "C:\\Windows\\notepad.exe"]:
+            with self.assertRaises(ValueError, msg=text):
+                kindeck.normalize_target(text)
+        with tempfile.TemporaryDirectory() as d:
+            page = Path(d, "내 페이지 #1.html")
+            page.write_text("hi", encoding="utf-8")
+            for text in [str(page), f'"{page}"', page.as_uri()]:
+                self.assertEqual(kindeck.normalize_target(text), str(page))
+            self.assertEqual(kindeck.default_name(str(page)), "내 페이지 #1")
+        self.assertEqual(kindeck.default_name("https://www.netflix.com/browse"), "netflix.com")
+
+    def test_save_and_open(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(kindeck, "CONFIG", Path(d, "buttons.json")):
+            old = {"name": "메모장", "command": {"windows": "w", "linux": "l"}, "folder": ""}
+            kindeck.CONFIG.write_text(json.dumps({"port": "COM7", "buttons": {"10": old, "2": old}}), encoding="utf-8")
+            page = Path(d, "a.html")
+            page.write_text("hi", encoding="utf-8")
+            kindeck.save_button("3", {"name": "웹", "open": "https://a.com/?a=1&b=2"})
+            kindeck.save_button("4", {"name": "파일", "open": str(page)})
+            kindeck.save_button("5", {"name": "없는 파일", "open": str(page) + "x"})
+            kindeck.save_button("2", None)
+            config = kindeck.load_config()
+            self.assertEqual((config["port"], list(config["buttons"]), config["buttons"]["10"]),
+                             ("COM7", ["3", "4", "5", "10"], old))
+            with patch.object(kindeck, "SYSTEM", "windows"), \
+                 patch.object(kindeck.os, "startfile", create=True) as start:
+                for n in "345":     # 5번은 기록만 남기고 넘어간다
+                    kindeck.press(n)
+            self.assertEqual([c.args[0] for c in start.call_args_list], ["https://a.com/?a=1&b=2", str(page)])
+            kindeck.CONFIG.write_text("{깨짐", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                kindeck.save_button("1", old)
+            self.assertEqual(kindeck.CONFIG.read_text(encoding="utf-8"), "{깨짐")
 
     def test_press_and_reconnect(self):
         """첫 연결은 실패, 다시 연결된 뒤 1번만 실행되고 잘못된 설정에도 멈추지 않는다."""
