@@ -8,6 +8,7 @@ Kindeck 트레이 프로그램: 백그라운드에서 돌고, 창에서 버튼�
 브라우저의 링크나 주소, HTML 파일을 칸에 끌어다 놓아도 등록된다.
 끝내기: 트레이 아이콘 우클릭 -> 종료. 창의 X는 창만 닫는다.
 창 위쪽 막대를 끌면 창이 움직이고, 핀 버튼은 다른 창 위에 항상 보이게 고정한다.
+핀 옆 투명도 막대로 창이 비쳐 보이는 정도를 30~100%로 조절한다 (마우스 휠도 됨).
 
 아이콘 색: 초록 = 우노 연결됨, 회색 = 우노 찾는 중, 빨강 = 설정 파일 오류
 기록은 pc/kindeck.log에 남는다.
@@ -185,6 +186,45 @@ def accept_drop(widget, on_drop, on_over=lambda over: None):
     widget.dnd_bind("<<DropLeave>>", lambda e: over(False))
     widget.dnd_bind("<<Drop:DND_Text>>", lambda e: handle(next(iter(e.data.strip().splitlines()), "")))
     widget.dnd_bind("<<Drop:DND_Files>>", lambda e: handle(next(iter(widget.tk.splitlist(e.data)), "")))
+
+
+# ---------------- 투명도 막대 ----------------
+class Slider(tk.Canvas):
+    """어두운 테마용 가로 막대. 끌거나 클릭하거나 휠을 굴리면 on_change(값)."""
+    H, PAD, KNOB = 14, 7, 5
+
+    def __init__(self, parent, lo, hi, value, on_change, width=150, bg=THEME["bg"]):
+        super().__init__(parent, width=width, height=self.H, bg=bg, highlightthickness=0,
+                         bd=0, cursor="hand2")
+        self.lo, self.hi, self.on_change, self.w = lo, hi, on_change, width
+        y = self.H / 2
+        self.track = self.create_line(self.PAD, y, width - self.PAD, y, fill=THEME["cell_hover"], width=3,
+                                      capstyle="round")
+        self.fill = self.create_line(self.PAD, y, self.PAD, y, fill=THEME["accent"], width=3, capstyle="round")
+        self.knob = self.create_oval(0, 0, 0, 0, fill=THEME["text"], outline="")
+        self.bind("<Button-1>", self.drag)
+        self.bind("<B1-Motion>", self.drag)
+        self.bind("<MouseWheel>", lambda e: self.set(self.value + (5 if e.delta > 0 else -5), notify=True))
+        self.bind("<Button-4>", lambda e: self.set(self.value + 5, notify=True))   # 리눅스 휠
+        self.bind("<Button-5>", lambda e: self.set(self.value - 5, notify=True))
+        self.value = None
+        self.set(value)
+
+    def drag(self, e):
+        ratio = (e.x - self.PAD) / (self.w - 2 * self.PAD)
+        self.set(self.lo + ratio * (self.hi - self.lo), notify=True)
+
+    def set(self, value, notify=False):
+        value = int(round(min(self.hi, max(self.lo, value))))
+        if value == self.value:
+            return
+        self.value = value
+        x = self.PAD + (value - self.lo) / (self.hi - self.lo) * (self.w - 2 * self.PAD)
+        y, k = self.H / 2, self.KNOB
+        self.coords(self.fill, self.PAD, y, x, y)
+        self.coords(self.knob, x - k, y - k, x + k, y + k)
+        if notify:
+            self.on_change(value)
 
 
 # ---------------- 제목 표시줄 버튼 ----------------
@@ -403,6 +443,7 @@ class App:
         self.settings = None            # 열려 있는 설정 창
         self.ui = load_ui_state()
         self.pinned = bool(self.ui.get("pinned"))
+        self.opacity = int(self.ui.get("opacity", 100))   # 창 불투명도 %. 100 = 안 비침
 
         self.root = tk.Tk()
         pick_icon_font()
@@ -415,6 +456,7 @@ class App:
         self.build()
         self.place_window()
         self.apply_pin()
+        self.apply_opacity()
 
         self.icon = pystray.Icon(APP, ICONS["searching"], APP, menu=pystray.Menu(
             pystray.MenuItem("버튼 보기", lambda: self.events.put(("show",)), default=True),
@@ -462,6 +504,11 @@ class App:
         BarButton(bar, "settings", self.open_settings).pack(side="right", fill="y")
         self.pin_button = BarButton(bar, "pin", self.toggle_pin)
         self.pin_button.pack(side="right", fill="y")
+        # 투명도 막대 (핀 왼쪽)
+        self.opacity_label = tk.Label(bar, bg=THEME["bar"], fg=THEME["sub"], font=(FONT, 7), width=4, anchor="e")
+        self.opacity_label.pack(side="right", padx=(0, 4))
+        self.opacity_slider = Slider(bar, 30, 100, self.opacity, self.set_opacity, width=64, bg=THEME["bar"])
+        self.opacity_slider.pack(side="right")
         for w in (bar, logo, title, self.status_label, self.dot):
             w.bind("<Button-1>", self.drag_start)
             w.bind("<B1-Motion>", self.drag_move)
@@ -530,6 +577,20 @@ class App:
         self.pin_button.set_active(self.pinned)
         if self.settings and self.settings.winfo_exists():
             self.settings.attributes("-topmost", self.pinned)
+
+    # ----- 투명도 -----
+    def set_opacity(self, value):
+        self.opacity = value
+        self.apply_opacity()
+        self.ui["opacity"] = value
+        if getattr(self, "_save_job", None):     # 끄는 동안 매번 쓰지 않고, 멈추면 한 번 저장
+            self.root.after_cancel(self._save_job)
+        self._save_job = self.root.after(400, lambda: save_ui_state(self.ui))
+
+    def apply_opacity(self):
+        self.opacity = min(100, max(30, self.opacity))
+        self.root.attributes("-alpha", self.opacity / 100)
+        self.opacity_label.config(text=f"{self.opacity}%")
 
     def round_corners(self):
         """윈도우 11이면 창 모서리를 둥글게. 그 밖에서는 아무 일도 안 한다."""
