@@ -1,13 +1,13 @@
 """
-Kindeck v1 케이스 (3D 프린트 STL): 버튼 15개 + 아두이노 우노 R3 호환 보드.
+Kindeck v1 케이스 (3D 프린트 STL): 버튼 12개(4열 × 3행) + 아두이노 우노 R3 호환 보드.
   몸통(tub) : 바닥 + 옆벽 4개. 윗면이 20도로 기울어 있고 열려 있다. 그대로 세워서 출력.
-  윗판(plate): 두께 2 평판. 버튼 구멍 15개, 'Kindeck' 각인. 바깥면을 바닥에 놓고 출력.
+  윗판(plate): 두께 2 평판. 버튼 구멍 12개, 'Kindeck' 각인. 바깥면을 바닥에 놓고 출력.
 좌표(조립 상태): x = 왼쪽부터, y = 앞(사용자 쪽)부터 뒤로, z = 바닥부터 위로.
 윗판 좌표: u = x, s = 앞 모서리부터 경사를 따라 잰 거리, n = 윗면에서 바깥으로.
 숫자를 고치고 다시 실행:  python -X utf8 make_kindeck_case.py
 필요: pip install manifold3d numpy matplotlib      단위 mm
 """
-import math, os, struct
+import math, os, struct, zipfile
 import numpy as np
 import manifold3d as m3d
 from matplotlib.textpath import TextPath
@@ -17,7 +17,7 @@ OUT = os.path.dirname(os.path.abspath(__file__))
 M = m3d.Manifold
 
 # ---------------- 외형 ----------------
-W = 196.0            # 폭 (x): 버튼 칸 136 + 우노 칸 60
+W = 172.0            # 폭 (x): 버튼 칸 112 + 우노 칸 60
 D = 88.0             # 깊이 (y)
 H0 = 32.0            # 앞쪽 높이 (30이면 우노 앞쪽 핀에 꽂은 점퍼선이 윗판에 닿음)
 ANGLE = 20.0         # 윗판 경사 (도)
@@ -36,7 +36,7 @@ BTN_FLANGE = 20.0    # 테두리 지름
 BTN_BODY = 17.8      # 몸통 가장 넓은 곳
 BTN_DEPTH = 23.0     # 테두리 밑면 ~ 단자 끝
 PITCH = 24.0
-COLS, ROWS = 5, 3
+COLS, ROWS = 4, 3
 BTN_U0 = 20.0                                   # 첫 열 중심
 BTN_S0 = (S_LEN - PITCH * (ROWS - 1)) / 2       # 첫 행(앞줄) 중심: 위아래 가운데
 BUTTONS = [(BTN_U0 + PITCH * c, BTN_S0 + PITCH * r) for r in range(ROWS) for c in range(COLS)]
@@ -46,19 +46,19 @@ SCREW_PILOT = 2.7
 SCREW_DEPTH = 10.0   # 윗판 밑면부터. M3x8~10 사용
 SCREW_CLEAR = 3.7
 CSK_D = 6.6
-SCREWS = [(u, s) for u in (5.5, 131.0, 190.5) for s in (7.0, S_LEN - 10.0)]
+SCREWS = [(u, s) for u in (5.5, BTN_U0 + PITCH * (COLS - 1) + 15.0, W - 5.5) for s in (7.0, S_LEN - 10.0)]
 BOSS_HALF = 4.0      # 기둥 x 방향 반폭
 BOSS_Y = 11.5        # 기둥이 벽에서 안쪽으로 나온 길이
-HANG_U = 150.0       # 이보다 오른쪽(우노 칸) 기둥은 바닥까지 안 내리고 벽에 매단다 (보드와 안 닿게)
+HANG_U = 126.0       # 이보다 오른쪽(우노 칸) 기둥은 바닥까지 안 내리고 벽에 매단다 (보드와 안 닿게)
 
 # ---------------- 윗판 밑면 보강살 ----------------
 RIB_H, RIB_T = 4.0, 2.0
 RIBS_U = [BTN_S0 + PITCH * (r + 0.5) for r in range(ROWS - 1)]   # 행 사이, u 방향
-RIBS_S = [BTN_U0 + PITCH * 1.5, BTN_U0 + PITCH * 3.5]            # 열 사이, s 방향
+RIBS_S = [BTN_U0 + PITCH * (c + 0.5) for c in (0, 2)]            # 열 사이, s 방향
 
 # ---------------- 우노 R3 (68.58 x 53.34, 정품 도면 기준. 사용자 실측 68 x 53) ----------------
 UNO_L, UNO_W = 68.58, 53.34
-UNO_X0 = 139.0                 # 보드 왼쪽 모서리 (x)
+UNO_X0 = 115.0                 # 보드 왼쪽 모서리 (x)
 UNO_USB_OUT = 6.35             # USB-B 단자가 보드 끝에서 나온 길이 -> 뒷벽 바깥면과 맞춤
 UNO_YEDGE = D - UNO_USB_OUT    # 보드의 USB 쪽 끝 (y)
 POST_H = 5.0                   # 보드 받침 기둥 높이
@@ -74,7 +74,7 @@ def uno_xy(bx, by):
 # ---------------- 각인 ----------------
 ENGRAVE = 0.6
 F_TITLE = r"C:\Windows\Fonts\BRLNSDB.TTF"
-TITLE = ("Kindeck", 166.5, 16.0, 7.0, 0.3)   # 글자, 중심 u, 밑줄 s, 대문자 높이, 자간
+TITLE = ("Kindeck", 142.5, 16.0, 7.0, 0.3)   # 글자, 중심 u, 밑줄 s, 대문자 높이, 자간
 
 def glyph_cs(ch, font):
     polys = [[tuple(map(float, p)) for p in poly[:-1]]
@@ -165,7 +165,7 @@ def build_tub():
 def build_plate_local():
     """윗판 (윗판 좌표: 바깥면 n = 0, 밑면 n = -PLATE_T)."""
     plate = to_local(to_world(box(-50, W + 50, -50, S_LEN + 50, -PLATE_T, 0)) ^ footprint())
-    ribs = [box(12, 124, s - RIB_T / 2, s + RIB_T / 2, -PLATE_T - RIB_H, -PLATE_T + 0.01) for s in RIBS_U]
+    ribs = [box(12, BTN_U0 + PITCH * (COLS - 1) + 8, s - RIB_T / 2, s + RIB_T / 2, -PLATE_T - RIB_H, -PLATE_T + 0.01) for s in RIBS_U]
     ribs += [box(u - RIB_T / 2, u + RIB_T / 2, 14, S_LEN - 14, -PLATE_T - RIB_H, -PLATE_T + 0.01) for u in RIBS_S]
     for r in ribs:
         plate = plate + r
@@ -200,8 +200,12 @@ if __name__ == "__main__":
         print(f"{name}: volume {man.volume() / 1000:.1f} cm3, genus {man.genus()}, status {man.status()}")
     # 출력 방향: 몸통은 그대로, 윗판은 바깥면이 바닥
     plate_print = plate.rotate((180, 0, 0)).translate((0, S_LEN, 0))
-    write_stl(tub, os.path.join(OUT, "Kindeck_v1_tub.stl"))
-    write_stl(plate_print, os.path.join(OUT, "Kindeck_v1_plate.stl"))
+    print_files = [os.path.join(OUT, f"Kindeck_v1_{name}.stl") for name in ("tub", "plate")]
+    write_stl(tub, print_files[0])
+    write_stl(plate_print, print_files[1])
     write_stl(tub + to_world(plate), os.path.join(OUT, "Kindeck_v1_assembled_preview.stl"))
+    with zipfile.ZipFile(os.path.join(OUT, "Kindeck_v1_출력용.zip"), "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in print_files:
+            archive.write(path, os.path.basename(path))
     print(f"size {W} x {D}, front {H0}, rear {H_REAR:.1f}, plate {W} x {S_LEN:.1f}")
     print("button rows s:", [round(BTN_S0 + PITCH * r, 1) for r in range(ROWS)])

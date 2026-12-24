@@ -46,7 +46,7 @@ for n, p in parts.items():
             bad += 1; print(f"  문제 {n}: 케이스 겹침 {ov:.2f} mm3, 바닥까지 {gap_floor:.1f}")
     else:
         print(f"{n}: 케이스 겹침 {ov:.2f} mm3, 윗판까지 {p.min_gap(plate, 60):.1f}")
-print(f"버튼 15개: 케이스와 겹치거나 바닥 여유 2 미만인 것 {bad}개")
+print(f"버튼 {len(g.BUTTONS)}개: 케이스와 겹치거나 바닥 여유 2 미만인 것 {bad}개")
 gb = min(a.min_gap(b, 60) for a in btn.values() for b in uno.values())
 print(f"버튼(전선 여유 포함) - 우노 최소 간격 {gb:.1f}")
 names = list(btn)
